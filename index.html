@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>手語遊戲大廳｜Sign Language Game Lobby</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            cream: '#FBF9F4',
+            indigoSoft: '#4F46E5',
+            tealSoft: '#0D9488',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #FBF9F4;
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 自訂捲軸美化 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1EFEA;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* 卡片懸停微動畫 */
+    .game-card {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 28px -10px rgba(79, 70, 229, 0.16), 0 8px 16px -8px rgba(15, 23, 42, 0.08);
+    }
+    /* Modal 進場動畫 */
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalFadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- 頂部導覽列 / 標題區 -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <!-- 品牌與標題 -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-teal-500 text-white flex items-center justify-center text-2xl sm:text-3xl shadow-md shadow-indigo-200 shrink-0" aria-hidden="true">
+            🤟
+          </div>
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 leading-tight">
+              手語遊戲大廳
+            </h1>
+            <p class="text-sm sm:text-base text-slate-600 font-medium mt-0.5">
+              打造專屬的手語學習小遊戲收藏與啟動空間
+            </p>
+          </div>
+        </div>
+
+        <!-- 主要操作按鈕群 -->
+        <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+          <button
+            id="btn-export"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-semibold text-sm hover:border-teal-500 hover:text-teal-700 hover:bg-teal-50/50 transition focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+            title="將遊戲清單匯出為 JSON 備份檔"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+            <span>匯出</span>
+          </button>
+
+          <button
+            id="btn-import"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 font-semibold text-sm hover:border-indigo-500 hover:text-indigo-700 hover:bg-indigo-50/50 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+            title="從 JSON 檔案匯入遊戲清單"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+            <span>匯入</span>
+          </button>
+          <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+
+          <button
+            id="btn-add-game"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 text-white font-bold text-base shadow-md shadow-indigo-200/80 hover:from-indigo-700 hover:to-teal-700 active:scale-95 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>新增遊戲</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- 搜尋與分類篩選列 -->
+    <section class="mb-7 space-y-4" aria-label="篩選與搜尋">
+      <div class="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
+        <!-- 關鍵字搜尋框 -->
+        <div class="relative w-full md:max-w-md">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="搜尋遊戲名稱、說明或分類..."
+            class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border-2 border-slate-200 text-slate-800 placeholder:text-slate-400 font-medium text-base focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition"
+          >
+        </div>
+
+        <!-- 數量統計 -->
+        <div class="text-sm sm:text-base font-semibold text-slate-600 flex items-center gap-2 self-start md:self-auto">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-teal-500"></span>
+          <span id="game-count-text">共 0 款遊戲</span>
+        </div>
+      </div>
+
+      <!-- 分類篩選標籤 -->
+      <div id="category-filters" class="flex flex-wrap gap-2" role="tablist" aria-label="遊戲分類">
+        <!-- 由 JS 動態產生 -->
+      </div>
+    </section>
+
+    <!-- 遊戲卡片網格 -->
+    <section id="games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" aria-label="遊戲清單">
+      <!-- 由 JS 動態產生 -->
+    </section>
+
+    <!-- 空狀態提示 -->
+    <div id="empty-state" class="hidden text-center py-16 px-4 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+      <div class="text-6xl mb-4" aria-hidden="true">🧩</div>
+      <h2 class="text-xl font-bold text-slate-800 mb-2">找不到符合條件的手語遊戲</h2>
+      <p class="text-slate-500 mb-6 max-w-md mx-auto">試試看切換分類標籤、清除搜尋關鍵字，或是點擊上方按鈕新增您的第一款自製小遊戲吧！</p>
+      <button
+        id="btn-empty-reset"
+        type="button"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold hover:bg-slate-200 transition"
+      >
+        重設篩選條件
+      </button>
+    </div>
+
+  </main>
+
+  <!-- 底部使用說明 -->
+  <footer class="mt-auto border-t border-slate-200/80 bg-white/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+        <div class="flex items-start gap-3">
+          <span class="text-2xl leading-none mt-0.5" aria-hidden="true">💡</span>
+          <div class="text-sm sm:text-base text-slate-700 leading-relaxed">
+            <strong class="text-indigo-900 font-bold">快速整合小提示：</strong>
+            您可以貼上任何自製 HTML 小遊戲的託管網址（例如 <span class="font-semibold text-teal-800">GitHub Pages</span>、<span class="font-semibold text-teal-800">Netlify</span>、<span class="font-semibold text-teal-800">Vercel</span> 或 <span class="font-semibold text-teal-800">Google Sites</span>）。所有資料皆自動儲存在您的瀏覽器中，也可透過上方「匯出 / 匯入」備份並分享給其他老師與同學！
+          </div>
+        </div>
+      </div>
+      <p class="text-center text-xs text-slate-400 mt-4 font-medium">
+        手語遊戲大廳 Sign Language Game Lobby • 無障礙友善設計 • 本機資料自動保存
+      </p>
+    </div>
+  </footer>
+
+  <!-- ==================== 新增 / 編輯遊戲 Modal ==================== -->
+  <div id="game-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-animate bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden my-auto">
+      <!-- Modal 標題列 -->
+      <div class="px-6 py-4 bg-gradient-to-r from-indigo-50 to-teal-50 border-b border-slate-200/70 flex items-center justify-between">
+        <h2 id="modal-title" class="text-xl font-black text-slate-900 flex items-center gap-2">
+          <span>✨</span> 新增手語遊戲
+        </h2>
+        <button id="btn-close-modal" type="button" class="w-9 h-9 rounded-full flex items-center justify-center text-slate-500 hover:bg-white hover:text-slate-800 transition" aria-label="關閉視窗">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 表單內容 -->
+      <form id="game-form" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+        <input type="hidden" id="field-id">
+
+        <!-- 遊戲名稱 -->
+        <div>
+          <label for="field-title" class="block text-sm font-bold text-slate-700 mb-1.5">
+            遊戲名稱 <span class="text-rose-500">*</span>
+          </label>
+          <input
+            type="text"
+            id="field-title"
+            required
+            placeholder="例如：基礎問候語配對"
+            class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition"
+          >
+        </div>
+
+        <!-- 遊戲網址 -->
+        <div>
+          <label for="field-url" class="block text-sm font-bold text-slate-700 mb-1.5">
+            遊戲網址 (URL) <span class="text-rose-500">*</span>
+          </label>
+          <input
+            type="url"
+            id="field-url"
+            required
+            placeholder="https://example.github.io/my-sign-game/"
+            class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition"
+          >
+          <p id="url-error" class="hidden text-xs font-semibold text-rose-600 mt-1">請輸入有效的 http:// 或 https:// 網址</p>
+        </div>
+
+        <!-- 分類與難度 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="field-category" class="block text-sm font-bold text-slate-700 mb-1.5">遊戲分類</label>
+            <select
+              id="field-category"
+              class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition"
+            >
+              <option value="詞彙配對">詞彙配對</option>
+              <option value="指拼練習">指拼練習</option>
+              <option value="句型互動">句型互動</option>
+              <option value="反應挑戰">反應挑戰</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="field-difficulty" class="block text-sm font-bold text-slate-700 mb-1.5">難度</label>
+            <select
+              id="field-difficulty"
+              class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition"
+            >
+              <option value="簡單">簡單</option>
+              <option value="中等">中等</option>
+              <option value="挑戰">挑戰</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 簡短說明 -->
+        <div>
+          <label for="field-description" class="block text-sm font-bold text-slate-700 mb-1.5">簡短說明（選填）</label>
+          <textarea
+            id="field-description"
+            rows="2"
+            placeholder="簡單介紹遊戲玩法或學習目標..."
+            class="w-full px-4 py-2.5 rounded-xl border-2 border-slate-200 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 transition resize-none"
+          ></textarea>
+        </div>
+
+        <!-- 封面圖示 Emoji 與 顏色主題 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">封面圖示 (Emoji)</label>
+            <div class="flex flex-wrap gap-1.5" id="emoji-picker">
+              <!-- 由 JS 產生 -->
+            </div>
+            <input type="text" id="field-emoji" maxlength="4" class="mt-2 w-full px-3 py-1.5 text-sm rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500" placeholder="或自行輸入 Emoji">
+          </div>
+
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1.5">封面顏色主題</label>
+            <div class="grid grid-cols-3 gap-2" id="theme-picker">
+              <!-- 由 JS 產生 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 開啟方式 -->
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-2">遊玩開啟方式</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer hover:bg-indigo-50/40 transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/70">
+              <input type="radio" name="openMode" value="iframe" checked class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+              <div>
+                <div class="text-sm font-bold text-slate-800">大廳內嵌遊玩</div>
+                <div class="text-xs text-slate-500">使用 iframe 直接開啟</div>
+              </div>
+            </label>
+            <label class="flex items-center gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer hover:bg-teal-50/40 transition has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50/70">
+              <input type="radio" name="openMode" value="newtab" class="w-4 h-4 text-teal-600 focus:ring-teal-500">
+              <div>
+                <div class="text-sm font-bold text-slate-800">開新分頁遊玩</div>
+                <div class="text-xs text-slate-500">適合不允許嵌入的網站</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- 按鈕列 -->
+        <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+          <button
+            type="button"
+            id="btn-cancel-modal"
+            class="px-5 py-2.5 rounded-xl border-2 border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition"
+          >
+            取消
+          </button>
+          <button
+            type="submit"
+            class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 text-white font-bold shadow-md shadow-indigo-200 hover:from-indigo-700 hover:to-teal-700 transition"
+          >
+            儲存遊戲
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 內嵌遊玩 Modal (iframe) ==================== -->
+  <div id="play-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-900" role="dialog" aria-modal="true" aria-labelledby="play-modal-title">
+    <!-- 頂部控制列 -->
+    <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-700 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button
+          id="btn-close-play"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm transition shrink-0"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          <span>返回大廳</span>
+        </button>
+        <div class="min-w-0">
+          <h2 id="play-modal-title" class="font-bold text-base sm:text-lg truncate">遊戲載入中...</h2>
+        </div>
+      </div>
+
+      <a
+        id="play-open-external"
+        href="#"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm transition shrink-0"
+        title="若畫面無法顯示，請點擊此處在新分頁開啟"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 3h7v7M10 14L21 3M21 14v5a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h5"/></svg>
+        <span class="hidden sm:inline">在新分頁開啟</span>
+      </a>
+    </div>
+
+    <!-- iframe 區域 -->
+    <div class="relative flex-1 bg-white">
+      <div id="iframe-hint" class="absolute inset-x-0 top-0 bg-amber-50 text-amber-900 text-xs sm:text-sm font-medium px-4 py-1.5 text-center border-b border-amber-200 z-10 flex items-center justify-center gap-2">
+        <span>💡 若下方畫面空白，表示該網站限制內嵌顯示，請點擊右上角「在新分頁開啟」。</span>
+        <button id="btn-dismiss-hint" type="button" class="text-amber-700 hover:text-amber-950 font-bold ml-1" aria-label="關閉提示">✕</button>
+      </div>
+      <iframe
+        id="play-iframe"
+        src="about:blank"
+        class="w-full h-full border-0"
+        allow="fullscreen; camera; microphone; autoplay"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+        title="手語遊戲畫面"
+      ></iframe>
+    </div>
+  </div>
+
+  <!-- ==================== 刪除確認 Modal ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-animate bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 text-center">
+      <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-3xl mx-auto mb-4">
+        🗑️
+      </div>
+      <h3 id="confirm-title" class="text-xl font-black text-slate-900 mb-2">確定要刪除嗎？</h3>
+      <p id="confirm-message" class="text-slate-600 text-sm mb-6">刪除後將無法復原此遊戲卡片。</p>
+      <div class="flex gap-3 justify-center">
+        <button id="btn-confirm-cancel" type="button" class="flex-1 py-2.5 rounded-xl border-2 border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition">
+          取消
+        </button>
+        <button id="btn-confirm-ok" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 transition">
+          確定刪除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 通知訊息 ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 資料常數與設定
+    // =========================================================================
+    const STORAGE_KEY = 'sign_language_game_lobby_v1';
+
+    const CATEGORIES = ['全部', '詞彙配對', '指拼練習', '句型互動', '反應挑戰', '其他'];
+
+    const EMOJI_OPTIONS = ['🤟', '👋', '🤲', '💬', '🔢', '🎯', '🧠', '⭐', '🎨', '🎮', '👏', '🏆'];
+
+    const THEME_OPTIONS = [
+      { id: 'indigo', label: '靛藍', gradient: 'from-indigo-500 to-blue-600', bgLight: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200' },
+      { id: 'teal',   label: '湖水綠', gradient: 'from-teal-500 to-emerald-600', bgLight: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200' },
+      { id: 'amber',  label: '暖陽橘', gradient: 'from-amber-400 to-orange-500', bgLight: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
+      { id: 'rose',   label: '珊瑚粉', gradient: 'from-rose-400 to-pink-600', bgLight: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
+      { id: 'violet', label: '薰衣紫', gradient: 'from-violet-500 to-purple-600', bgLight: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200' },
+      { id: 'sky',    label: '晴空藍', gradient: 'from-sky-400 to-cyan-600', bgLight: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200' },
+    ];
+
+    const DIFFICULTY_STYLES = {
+      '簡單': 'bg-emerald-100 text-emerald-800',
+      '中等': 'bg-amber-100 text-amber-800',
+      '挑戰': 'bg-rose-100 text-rose-800',
+    };
+
+    // 內建 3 個預設範例遊戲
+    const DEFAULT_GAMES = [
+      {
+        id: 'sample-1',
+        title: '基礎問候語配對',
+        url: 'https://example.com/greeting-game',
+        category: '詞彙配對',
+        difficulty: '簡單',
+        description: '認識「你好、謝謝、早安、再見」等日常問候手語，透過翻牌配對加深記憶！（此為範例，可編輯為您的遊戲網址）',
+        emoji: '👋',
+        theme: 'indigo',
+        openMode: 'newtab',
+        isSample: true,
+        createdAt: Date.now() - 3000,
+      },
+      {
+        id: 'sample-2',
+        title: '手語數字快閃',
+        url: 'https://example.com/number-flash',
+        category: '反應挑戰',
+        difficulty: '中等',
+        description: '限時辨識 0～99 的手語數字手勢，訓練眼明手快的數字反應力！（此為範例，可隨時編輯或刪除）',
+        emoji: '🔢',
+        theme: 'teal',
+        openMode: 'newtab',
+        isSample: true,
+        createdAt: Date.now() - 2000,
+      },
+      {
+        id: 'sample-3',
+        title: '日常對話大挑戰',
+        url: 'https://example.com/dialogue-challenge',
+        category: '句型互動',
+        difficulty: '挑戰',
+        description: '模擬餐廳點餐、問路與自我介紹等情境，挑戰完整手語句型組合與互動對話！（此為範例，可隨時編輯或刪除）',
+        emoji: '💬',
+        theme: 'amber',
+        openMode: 'newtab',
+        isSample: true,
+        createdAt: Date.now() - 1000,
+      },
+    ];
+
+    // =========================================================================
+    // 狀態管理
+    // =========================================================================
+    let games = [];
+    let activeCategory = '全部';
+    let searchQuery = '';
+    let selectedTheme = 'indigo';
+    let pendingDeleteId = null;
+
+    // =========================================================================
+    // DOM 元素參考
+    // =========================================================================
+    const gamesGrid = document.getElementById('games-grid');
+    const emptyState = document.getElementById('empty-state');
+    const categoryFiltersEl = document.getElementById('category-filters');
+    const searchInput = document.getElementById('search-input');
+    const gameCountText = document.getElementById('game-count-text');
+
+    // 表單 Modal
+    const gameModal = document.getElementById('game-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const gameForm = document.getElementById('game-form');
+    const fieldId = document.getElementById('field-id');
+    const fieldTitle = document.getElementById('field-title');
+    const fieldUrl = document.getElementById('field-url');
+    const urlError = document.getElementById('url-error');
+    const fieldCategory = document.getElementById('field-category');
+    const fieldDifficulty = document.getElementById('field-difficulty');
+    const fieldDescription = document.getElementById('field-description');
+    const fieldEmoji = document.getElementById('field-emoji');
+    const emojiPickerEl = document.getElementById('emoji-picker');
+    const themePickerEl = document.getElementById('theme-picker');
+
+    // 遊玩 Modal
+    const playModal = document.getElementById('play-modal');
+    const playModalTitle = document.getElementById('play-modal-title');
+    const playIframe = document.getElementById('play-iframe');
+    const playOpenExternal = document.getElementById('play-open-external');
+    const iframeHint = document.getElementById('iframe-hint');
+
+    // 刪除確認 Modal
+    const confirmModal = document.getElementById('confirm-modal');
+    const confirmMessage = document.getElementById('confirm-message');
+
+    // 匯入檔案 Input
+    const importFileInput = document.getElementById('import-file-input');
+
+    // =========================================================================
+    // 工具函式
+    // =========================================================================
+    function getThemeById(themeId) {
+      return THEME_OPTIONS.find(t => t.id === themeId) || THEME_OPTIONS[0];
+    }
+
+    function isValidHttpUrl(str) {
+      try {
+        const url = new URL(str.trim());
+        return url.protocol === 'http:' || url.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text || '';
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-teal-600 text-white';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg font-bold text-sm flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0 ${colorClass}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // LocalStorage 讀寫
+    // =========================================================================
+    function loadGames() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            games = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('讀取本機資料失敗，使用預設範例', err);
+      }
+      games = [...DEFAULT_GAMES];
+      saveGames();
+    }
+
+    function saveGames() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+      } catch (err) {
+        showToast('瀏覽器儲存空間已滿，無法自動保存', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 畫面渲染：分類標籤、Emoji 選擇器、主題選擇器
+    // =========================================================================
+    function renderCategoryFilters() {
+      categoryFiltersEl.innerHTML = CATEGORIES.map(cat => {
+        const isActive = cat === activeCategory;
+        const count = cat === '全部'
+          ? games.length
+          : games.filter(g => g.category === cat).length;
+
+        return `
+          <button
+            type="button"
+            role="tab"
+            aria-selected="${isActive}"
+            data-category="${cat}"
+            class="px-4 py-2 rounded-full text-sm sm:text-base font-bold transition border-2 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:ring-offset-1 ${
+              isActive
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-200'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+            }"
+          >
+            ${cat} <span class="ml-1 text-xs font-semibold ${isActive ? 'text-indigo-100' : 'text-slate-400'}">(${count})</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderEmojiPicker() {
+      emojiPickerEl.innerHTML = EMOJI_OPTIONS.map(emoji => `
+        <button
+          type="button"
+          data-emoji="${emoji}"
+          class="w-9 h-9 rounded-lg border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50 flex items-center justify-center text-lg transition"
+          title="選擇 ${emoji}"
+        >
+          ${emoji}
+        </button>
+      `).join('');
+    }
+
+    function renderThemePicker() {
+      themePickerEl.innerHTML = THEME_OPTIONS.map(theme => {
+        const isSelected = theme.id === selectedTheme;
+        return `
+          <button
+            type="button"
+            data-theme="${theme.id}"
+            class="h-10 rounded-xl bg-gradient-to-br ${theme.gradient} text-white text-xs font-bold flex items-center justify-center transition ${
+              isSelected ? 'ring-2 ring-offset-2 ring-slate-900 scale-105' : 'opacity-80 hover:opacity-100'
+            }"
+            title="${theme.label}"
+          >
+            ${isSelected ? '✓ ' : ''}${theme.label}
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 畫面渲染：遊戲卡片網格
+    // =========================================================================
+    function renderGames() {
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = games.filter(game => {
+        const matchCat = activeCategory === '全部' || game.category === activeCategory;
+        const matchQuery = !q ||
+          (game.title || '').toLowerCase().includes(q) ||
+          (game.description || '').toLowerCase().includes(q) ||
+          (game.category || '').toLowerCase().includes(q);
+        return matchCat && matchQuery;
+      });
+
+      gameCountText.textContent = `顯示 ${filtered.length} / 共 ${games.length} 款遊戲`;
+      renderCategoryFilters();
+
+      if (filtered.length === 0) {
+        gamesGrid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      gamesGrid.innerHTML = filtered.map(game => {
+        const theme = getThemeById(game.theme);
+        const diffClass = DIFFICULTY_STYLES[game.difficulty] || 'bg-slate-100 text-slate-700';
+        const modeLabel = game.openMode === 'iframe' ? '內嵌遊玩' : '新分頁';
+
+        return `
+          <article class="game-card bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+            <!-- 卡片封面 -->
+            <div class="relative h-32 bg-gradient-to-br ${theme.gradient} flex items-center justify-center p-4">
+              <span class="text-6xl drop-shadow-md select-none" aria-hidden="true">${escapeHtml(game.emoji || '🤟')}</span>
+
+              <!-- 左上角範例標記 -->
+              ${game.isSample ? `
+                <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 text-slate-800 text-xs font-black shadow-sm">
+                  範例
+                </span>
+              ` : ''}
+
+              <!-- 右上角編輯 / 刪除按鈕 -->
+              <div class="absolute top-3 right-3 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  data-action="edit"
+                  data-id="${game.id}"
+                  class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-indigo-700 flex items-center justify-center shadow-sm transition"
+                  title="編輯遊戲"
+                  aria-label="編輯 ${escapeHtml(game.title)}"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M4 20h4l10.5-10.5a2.5 2.5 0 00-3.536-3.536L4.464 16.464 4 20z"/></svg>
+                </button>
+                <button
+                  type="button"
+                  data-action="delete"
+                  data-id="${game.id}"
+                  class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-rose-600 flex items-center justify-center shadow-sm transition"
+                  title="刪除遊戲"
+                  aria-label="刪除 ${escapeHtml(game.title)}"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 卡片內容 -->
+            <div class="p-5 flex-1 flex flex-col">
+              <!-- 標籤列 -->
+              <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${theme.bgLight} ${theme.text} border ${theme.border}">
+                  ${escapeHtml(game.category)}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${diffClass}">
+                  ${escapeHtml(game.difficulty)}
+                </span>
+                <span class="ml-auto text-xs font-semibold text-slate-400">
+                  ${modeLabel}
+                </span>
+              </div>
+
+              <!-- 標題與說明 -->
+              <h3 class="text-xl font-black text-slate-900 mb-2 leading-snug">
+                ${escapeHtml(game.title)}
+              </h3>
+              <p class="text-sm sm:text-base text-slate-600 leading-relaxed line-clamp-3 mb-5 flex-1">
+                ${game.description ? escapeHtml(game.description) : '<span class="text-slate-400 italic">尚未填寫遊戲說明</span>'}
+              </p>
+
+              <!-- 開始遊戲按鈕 -->
+              <button
+                type="button"
+                data-action="play"
+                data-id="${game.id}"
+                class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-indigo-600 active:scale-[0.98] text-white font-bold text-base flex items-center justify-center gap-2 transition shadow-sm"
+              >
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>開始遊戲</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // Modal 操作：新增 / 編輯
+    // =========================================================================
+    function openGameModal(game = null) {
+      urlError.classList.add('hidden');
+      if (game) {
+        modalTitle.innerHTML = '<span>✏️</span> 編輯手語遊戲';
+        fieldId.value = game.id;
+        fieldTitle.value = game.title;
+        fieldUrl.value = game.url;
+        fieldCategory.value = game.category || '詞彙配對';
+        fieldDifficulty.value = game.difficulty || '簡單';
+        fieldDescription.value = game.description || '';
+        fieldEmoji.value = game.emoji || '🤟';
+        selectedTheme = game.theme || 'indigo';
+        const modeRadio = document.querySelector(`input[name="openMode"][value="${game.openMode || 'iframe'}"]`);
+        if (modeRadio) modeRadio.checked = true;
+      } else {
+        modalTitle.innerHTML = '<span>✨</span> 新增手語遊戲';
+        gameForm.reset();
+        fieldId.value = '';
+        fieldEmoji.value = '🤟';
+        selectedTheme = 'indigo';
+        const defaultRadio = document.querySelector('input[name="openMode"][value="iframe"]');
+        if (defaultRadio) defaultRadio.checked = true;
+      }
+      renderThemePicker();
+      gameModal.classList.remove('hidden');
+      gameModal.classList.add('flex');
+      fieldTitle.focus();
+    }
+
+    function closeGameModal() {
+      gameModal.classList.add('hidden');
+      gameModal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // Modal 操作：內嵌遊玩 (iframe)
+    // =========================================================================
+    function playGame(game) {
+      if (game.openMode === 'newtab') {
+        window.open(game.url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      playModalTitle.textContent = `${game.emoji || '🤟'} ${game.title}`;
+      playOpenExternal.href = game.url;
+      iframeHint.classList.remove('hidden');
+      playIframe.src = game.url;
+      playModal.classList.remove('hidden');
+      playModal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closePlayModal() {
+      playModal.classList.add('hidden');
+      playModal.classList.remove('flex');
+      playIframe.src = 'about:blank';
+      document.body.style.overflow = '';
+    }
+
+    // =========================================================================
+    // Modal 操作：刪除確認
+    // =========================================================================
+    function openConfirmDelete(game) {
+      pendingDeleteId = game.id;
+      confirmMessage.textContent = `確定要將「${game.title}」從大廳中移除嗎？`;
+      confirmModal.classList.remove('hidden');
+      confirmModal.classList.add('flex');
+    }
+
+    function closeConfirmDelete() {
+      pendingDeleteId = null;
+      confirmModal.classList.add('hidden');
+      confirmModal.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 匯出 / 匯入 JSON
+    // =========================================================================
+    function exportGamesJson() {
+      try {
+        const dataStr = JSON.stringify(games, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `手語遊戲大廳備份_${dateTag}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已成功匯出 JSON 備份檔！');
+      } catch (err) {
+        showToast('匯出失敗，請稍後再試', 'error');
+      }
+    }
+
+    function importGamesJson(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) {
+            throw new Error('格式不正確');
+          }
+          // 過濾並補齊必要欄位
+          const validItems = parsed.filter(item => item && item.title && isValidHttpUrl(item.url)).map(item => ({
+            id: item.id || `imp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            title: String(item.title),
+            url: String(item.url).trim(),
+            category: CATEGORIES.includes(item.category) && item.category !== '全部' ? item.category : '其他',
+            difficulty: ['簡單', '中等', '挑戰'].includes(item.difficulty) ? item.difficulty : '簡單',
+            description: item.description ? String(item.description) : '',
+            emoji: item.emoji ? String(item.emoji) : '🤟',
+            theme: THEME_OPTIONS.some(t => t.id === item.theme) ? item.theme : 'indigo',
+            openMode: item.openMode === 'newtab' ? 'newtab' : 'iframe',
+            isSample: Boolean(item.isSample),
+            createdAt: item.createdAt || Date.now(),
+          }));
+
+          if (validItems.length === 0) {
+            showToast('檔案中沒有找到有效的遊戲資料', 'error');
+            return;
+          }
+
+          games = validItems;
+          saveGames();
+          renderGames();
+          showToast(`成功匯入 ${validItems.length} 款手語遊戲！`);
+        } catch (err) {
+          showToast('匯入失敗：請確認選擇的是正確的 JSON 備份檔', 'error');
+        } finally {
+          importFileInput.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // =========================================================================
+    // 事件監聽綁定
+    // =========================================================================
+    document.getElementById('btn-add-game').addEventListener('click', () => openGameModal());
+    document.getElementById('btn-close-modal').addEventListener('click', closeGameModal);
+    document.getElementById('btn-cancel-modal').addEventListener('click', closeGameModal);
+    document.getElementById('btn-close-play').addEventListener('click', closePlayModal);
+    document.getElementById('btn-dismiss-hint').addEventListener('click', () => iframeHint.classList.add('hidden'));
+
+    document.getElementById('btn-export').addEventListener('click', exportGamesJson);
+    document.getElementById('btn-import').addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importGamesJson(e.target.files[0]);
+      }
+    });
+
+    // 搜尋與分類篩選
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderGames();
+    });
+
+    categoryFiltersEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-category]');
+      if (!btn) return;
+      activeCategory = btn.dataset.category;
+      renderGames();
+    });
+
+    document.getElementById('btn-empty-reset').addEventListener('click', () => {
+      activeCategory = '全部';
+      searchQuery = '';
+      searchInput.value = '';
+      renderGames();
+    });
+
+    // Emoji 與主題選擇
+    emojiPickerEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-emoji]');
+      if (!btn) return;
+      fieldEmoji.value = btn.dataset.emoji;
+    });
+
+    themePickerEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-theme]');
+      if (!btn) return;
+      selectedTheme = btn.dataset.theme;
+      renderThemePicker();
+    });
+
+    // 遊戲卡片按鈕委派（開始、編輯、刪除）
+    gamesGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const { action, id } = btn.dataset;
+      const game = games.find(g => g.id === id);
+      if (!game) return;
+
+      if (action === 'play') playGame(game);
+      if (action === 'edit') openGameModal(game);
+      if (action === 'delete') openConfirmDelete(game);
+    });
+
+    // 刪除確認
+    document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmDelete);
+    document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+      if (pendingDeleteId) {
+        games = games.filter(g => g.id !== pendingDeleteId);
+        saveGames();
+        renderGames();
+        showToast('已刪除遊戲', 'info');
+      }
+      closeConfirmDelete();
+    });
+
+    // 表單送出（新增 / 更新）
+    gameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawUrl = fieldUrl.value.trim();
+      if (!isValidHttpUrl(rawUrl)) {
+        urlError.classList.remove('hidden');
+        fieldUrl.focus();
+        return;
+      }
+      urlError.classList.add('hidden');
+
+      const openMode = document.querySelector('input[name="openMode"]:checked')?.value || 'iframe';
+      const id = fieldId.value;
+
+      const gameData = {
+        id: id || `game-${Date.now()}`,
+        title: fieldTitle.value.trim(),
+        url: rawUrl,
+        category: fieldCategory.value,
+        difficulty: fieldDifficulty.value,
+        description: fieldDescription.value.trim(),
+        emoji: fieldEmoji.value.trim() || '🤟',
+        theme: selectedTheme,
+        openMode,
+        isSample: false,
+        createdAt: Date.now(),
+      };
+
+      if (id) {
+        const idx = games.findIndex(g => g.id === id);
+        if (idx !== -1) {
+          gameData.createdAt = games[idx].createdAt;
+          games[idx] = gameData;
+          showToast(`已更新「${gameData.title}」`);
+        }
+      } else {
+        games.unshift(gameData);
+        showToast(`已新增「${gameData.title}」到遊戲大廳！`);
+      }
+
+      saveGames();
+      renderGames();
+      closeGameModal();
+    });
+
+    // 點擊 Modal 背景關閉
+    gameModal.addEventListener('click', (e) => {
+      if (e.target === gameModal) closeGameModal();
+    });
+    confirmModal.addEventListener('click', (e) => {
+      if (e.target === confirmModal) closeConfirmDelete();
+    });
+
+    // ESC 鍵關閉彈窗
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!playModal.classList.contains('hidden')) closePlayModal();
+        else if (!confirmModal.classList.contains('hidden')) closeConfirmDelete();
+        else if (!gameModal.classList.contains('hidden')) closeGameModal();
+      }
+    });
+
+    // 初始化啟動
+    loadGames();
+    renderEmojiPicker();
+    renderThemePicker();
+    renderGames();
+  </script>
+</body>
+</html>
