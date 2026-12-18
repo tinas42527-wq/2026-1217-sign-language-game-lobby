@@ -55,6 +55,14 @@
       transform: translateY(-4px);
       box-shadow: 0 14px 28px -10px rgba(79, 70, 229, 0.16), 0 8px 16px -8px rgba(15, 23, 42, 0.08);
     }
+    .game-card.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.97);
+    }
+    .game-card.drag-over {
+      outline: 3px dashed #4F46E5;
+      outline-offset: 4px;
+    }
     /* Modal 進場動畫 */
     @keyframes modalFadeIn {
       from { opacity: 0; transform: scale(0.96) translateY(8px); }
@@ -547,6 +555,7 @@
     let selectedTheme = 'indigo';
     let pendingDeleteId = null;
     let isAdmin = false;
+    let draggedGameId = null;
 
     // =========================================================================
     // DOM 元素參考
@@ -864,8 +873,17 @@
         const diffClass = DIFFICULTY_STYLES[game.difficulty] || 'bg-slate-100 text-slate-700';
         const modeLabel = game.openMode === 'iframe' ? '內嵌遊玩' : '新分頁';
 
+        const fullIndex = games.findIndex(g => g.id === game.id);
+        const canMovePrev = fullIndex > 0;
+        const canMoveNext = fullIndex < games.length - 1;
+        const isFiltered = activeCategory !== '全部' || q !== '';
+
         return `
-          <article class="game-card bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+          <article
+            class="game-card bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col ${isAdmin ? 'cursor-grab active:cursor-grabbing' : ''}"
+            data-id="${game.id}"
+            ${isAdmin ? 'draggable="true"' : ''}
+          >
             <!-- 卡片封面 -->
             <div class="relative h-32 bg-gradient-to-br ${theme.gradient} flex items-center justify-center p-4">
               <span class="text-6xl drop-shadow-md select-none" aria-hidden="true">${escapeHtml(game.emoji || '🤟')}</span>
@@ -877,9 +895,33 @@
                 </span>
               ` : ''}
 
-              <!-- 右上角編輯 / 刪除按鈕（僅老師管理模式顯示） -->
+              <!-- 右上角排序 / 編輯 / 刪除按鈕（僅老師管理模式顯示） -->
               ${isAdmin ? `
                 <div class="absolute top-3 right-3 flex items-center gap-1.5">
+                  ${!isFiltered ? `
+                    <button
+                      type="button"
+                      data-action="move-prev"
+                      data-id="${game.id}"
+                      ${!canMovePrev ? 'disabled' : ''}
+                      class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-indigo-700 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center shadow-sm transition"
+                      title="往前移動"
+                      aria-label="將 ${escapeHtml(game.title)} 往前移動"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                    <button
+                      type="button"
+                      data-action="move-next"
+                      data-id="${game.id}"
+                      ${!canMoveNext ? 'disabled' : ''}
+                      class="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-indigo-700 disabled:opacity-35 disabled:pointer-events-none flex items-center justify-center shadow-sm transition"
+                      title="往後移動"
+                      aria-label="將 ${escapeHtml(game.title)} 往後移動"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                  ` : ''}
                   <button
                     type="button"
                     data-action="edit"
@@ -1175,6 +1217,67 @@
       if (action === 'play') playGame(game);
       if (action === 'edit') openGameModal(game);
       if (action === 'delete') openConfirmDelete(game);
+      if (action === 'move-prev' || action === 'move-next') {
+        const idx = games.findIndex(g => g.id === id);
+        if (idx === -1) return;
+        const targetIdx = action === 'move-prev' ? idx - 1 : idx + 1;
+        if (targetIdx < 0 || targetIdx >= games.length) return;
+        [games[idx], games[targetIdx]] = [games[targetIdx], games[idx]];
+        renderGames();
+        saveGames();
+      }
+    });
+
+    // 遊戲卡片拖曳排序（僅老師管理模式啟用）
+    gamesGrid.addEventListener('dragstart', (e) => {
+      if (!isAdmin) return;
+      const card = e.target.closest('article.game-card');
+      if (!card) return;
+      draggedGameId = card.dataset.id;
+      card.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', draggedGameId);
+    });
+
+    gamesGrid.addEventListener('dragend', (e) => {
+      const card = e.target.closest('article.game-card');
+      if (card) card.classList.remove('is-dragging');
+      gamesGrid.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      draggedGameId = null;
+    });
+
+    gamesGrid.addEventListener('dragover', (e) => {
+      if (!isAdmin || !draggedGameId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const card = e.target.closest('article.game-card');
+      gamesGrid.querySelectorAll('.drag-over').forEach(el => {
+        if (el !== card) el.classList.remove('drag-over');
+      });
+      if (card && card.dataset.id !== draggedGameId) {
+        card.classList.add('drag-over');
+      }
+    });
+
+    gamesGrid.addEventListener('drop', async (e) => {
+      if (!isAdmin || !draggedGameId) return;
+      e.preventDefault();
+      const targetCard = e.target.closest('article.game-card');
+      gamesGrid.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      if (!targetCard) return;
+
+      const targetId = targetCard.dataset.id;
+      if (!targetId || targetId === draggedGameId) return;
+
+      const fromIdx = games.findIndex(g => g.id === draggedGameId);
+      const toIdx = games.findIndex(g => g.id === targetId);
+      if (fromIdx === -1 || toIdx === -1) return;
+
+      const [moved] = games.splice(fromIdx, 1);
+      games.splice(toIdx, 0, moved);
+      draggedGameId = null;
+      renderGames();
+      await saveGames();
     });
 
     // 刪除確認
